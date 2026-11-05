@@ -23,6 +23,7 @@ interface TicketDetailPanelProps {
   admins: Profile[];
   currentUserId: string;
   onChange: (ticket: Ticket) => void;
+  onError: (message: string) => void;
   onClose: () => void;
 }
 
@@ -32,12 +33,14 @@ export function TicketDetailPanel({
   admins,
   currentUserId,
   onChange,
+  onError,
   onClose,
 }: TicketDetailPanelProps) {
   const [notes, setNotes] = useState<TicketNote[]>([]);
   const [noteBody, setNoteBody] = useState("");
   const [notesFailed, setNotesFailed] = useState(false);
   const [notesKey, setNotesKey] = useState(0);
+  const [savingNote, setSavingNote] = useState(false);
   const requester = profiles.get(ticket.requester_id);
 
   useEffect(() => {
@@ -59,20 +62,29 @@ export function TicketDetailPanel({
 
   // 드래그와 같은 api 사용 → started_at/resolved_at 규칙 동일하게 적용
   function handleStatus(status: string) {
-    updateTicketStatus(ticket.id, status as TicketStatus).then(onChange);
+    updateTicketStatus(ticket.id, status as TicketStatus)
+      .then(onChange)
+      .catch(() => onError("상태를 변경하지 못했어요. 다시 시도해 주세요."));
   }
 
   function handleAssign(assigneeId: string) {
-    assignTicket(ticket.id, assigneeId).then(onChange);
+    assignTicket(ticket.id, assigneeId)
+      .then(onChange)
+      .catch(() => onError("담당자를 변경하지 못했어요. 다시 시도해 주세요."));
   }
 
   function handleAddNote() {
     const body = noteBody.trim();
-    if (!body) return;
-    addTicketNote(ticket.id, currentUserId, body).then((note) => {
-      setNotes((prev) => [...prev, note]);
-      setNoteBody("");
-    });
+    if (!body || savingNote) return;
+    setSavingNote(true);
+    // 실패하면 입력한 내용은 그대로 남겨둠
+    addTicketNote(ticket.id, currentUserId, body)
+      .then((note) => {
+        setNotes((prev) => [...prev, note]);
+        setNoteBody("");
+      })
+      .catch(() => onError("메모를 저장하지 못했어요. 다시 시도해 주세요."))
+      .finally(() => setSavingNote(false));
   }
 
   return (
@@ -213,7 +225,7 @@ export function TicketDetailPanel({
               rows={3}
               className="w-full resize-none rounded-xl border border-ink/15 p-3.5 text-sm placeholder:text-ink/35 focus:border-primary focus:outline-none"
             />
-            <Button onClick={handleAddNote} disabled={!noteBody.trim()} className="mt-2 w-full">
+            <Button onClick={handleAddNote} disabled={!noteBody.trim() || savingNote} className="mt-2 w-full">
               메모 추가
             </Button>
           </Section>

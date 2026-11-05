@@ -59,6 +59,7 @@ export function KanbanBoard() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
+  const [saveError, setSaveError] = useState<{ message: string } | null>(null);
   const [category, setCategory] = useState<TicketCategory | "all">("all");
   const [assignee, setAssignee] = useState("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -79,6 +80,13 @@ export function KanbanBoard() {
     setLoadFailed(false);
     setLoadKey((k) => k + 1);
   }
+
+  // 저장 실패 안내는 잠시 보여주고 사라짐 (같은 문구가 반복돼도 시간을 새로 잼)
+  useEffect(() => {
+    if (!saveError) return;
+    const timer = setTimeout(() => setSaveError(null), 4000);
+    return () => clearTimeout(timer);
+  }, [saveError]);
 
   // 경과시간 갱신
   useEffect(() => {
@@ -117,6 +125,7 @@ export function KanbanBoard() {
   }, []);
 
   const closePanel = useCallback(() => setSelectedId(null), []);
+  const showSaveError = useCallback((message: string) => setSaveError({ message }), []);
 
   function handleDragStart({ active }: DragStartEvent) {
     setDraggingId(Number(active.id));
@@ -130,9 +139,14 @@ export function KanbanBoard() {
     const ticket = tickets?.find((t) => t.id === id);
     if (!ticket || ticket.status === status) return;
 
-    // 먼저 화면에서 옮기고, 시각 기록(started_at/resolved_at)은 api 결과로 반영
+    // 먼저 화면에서 옮기고, 시각 기록(started_at/resolved_at)은 api 결과로 반영. 실패하면 원래 자리로
     replaceTicket({ ...ticket, status });
-    updateTicketStatus(id, status).then(replaceTicket);
+    updateTicketStatus(id, status)
+      .then(replaceTicket)
+      .catch(() => {
+        replaceTicket(ticket);
+        showSaveError("상태를 변경하지 못했어요. 다시 시도해 주세요.");
+      });
   }
 
   const nameOf = (id: string | null) =>
@@ -240,8 +254,18 @@ export function KanbanBoard() {
           admins={admins}
           currentUserId={user.id}
           onChange={replaceTicket}
+          onError={showSaveError}
           onClose={closePanel}
         />
+      )}
+
+      {saveError && (
+        <p
+          role="alert"
+          className="fixed bottom-20 left-1/2 z-60 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-ink/10 md:bottom-6"
+        >
+          {saveError.message}
+        </p>
       )}
     </div>
   );
