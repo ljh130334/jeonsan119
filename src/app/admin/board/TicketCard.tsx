@@ -37,7 +37,7 @@ export function TicketCardView({ ticket, assigneeName, now, selected, dragging }
           <Badge className={PRIORITY_COLOR.urgent}>{PRIORITY_LABEL.urgent}</Badge>
         )}
       </div>
-      <p className="mt-1.5 line-clamp-2 text-[15px] leading-snug font-bold">{ticket.title}</p>
+      <p className="mt-1.5 line-clamp-2 text-[15px] leading-snug font-bold break-words">{ticket.title}</p>
       <Badge className="mt-2.5 bg-background text-ink/60">{CATEGORY_LABEL[ticket.category]}</Badge>
       <div className="mt-3 flex items-center justify-between border-t border-ink/5 pt-3 text-xs">
         <span className="flex items-center gap-1.5 font-semibold text-ink/70">

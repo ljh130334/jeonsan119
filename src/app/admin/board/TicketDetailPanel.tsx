@@ -96,7 +96,7 @@ export function TicketDetailPanel({
         className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-xl shadow-ink/10"
       >
         <header className="flex items-start gap-3 border-b border-ink/5 px-6 py-5">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-sm font-semibold text-ink/40 tabular-nums">
                 {formatTicketId(ticket.id)}
@@ -105,7 +105,7 @@ export function TicketDetailPanel({
               <Badge className={PRIORITY_COLOR[ticket.priority]}>{PRIORITY_LABEL[ticket.priority]}</Badge>
               <Badge className="bg-background text-ink/60">{CATEGORY_LABEL[ticket.category]}</Badge>
             </div>
-            <h2 className="mt-3 text-xl leading-snug font-extrabold">{ticket.title}</h2>
+            <h2 className="mt-3 text-xl leading-snug font-extrabold break-words">{ticket.title}</h2>
           </div>
           <button
             onClick={onClose}
@@ -159,13 +159,13 @@ export function TicketDetailPanel({
           </dl>
 
           <Section title="문의 원문">
-            <p className="rounded-xl bg-background p-4 text-sm leading-relaxed whitespace-pre-wrap">
+            <p className="rounded-xl bg-background p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
               {ticket.description}
             </p>
           </Section>
 
           <Section title="AI 요약">
-            <p className="rounded-xl bg-primary/5 p-4 text-sm leading-relaxed text-ink/80">
+            <p className="rounded-xl bg-primary/5 p-4 text-sm leading-relaxed break-words text-ink/80">
               {ticket.ai_summary ?? "요약이 없어요."}
             </p>
           </Section>
@@ -178,7 +178,7 @@ export function TicketDetailPanel({
                 {ticket.chat_log.map((m, i) => (
                   <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                     <p
-                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words ${
                         m.role === "user" ? "rounded-br-md bg-primary text-white" : "rounded-bl-md bg-background"
                       }`}
                     >
@@ -213,7 +213,7 @@ export function TicketDetailPanel({
                       <span className="font-semibold">{profiles.get(n.author_id)?.name ?? "알 수 없음"}</span>
                       <span className="text-ink/40">{formatDateTime(n.created_at)}</span>
                     </div>
-                    <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">{n.body}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap">{n.body}</p>
                   </li>
                 ))}
               </ul>
