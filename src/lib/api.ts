@@ -155,14 +155,14 @@ export async function addTicketNote(
 }
 
 // 챗봇 응답 + 분류를 한 번에 반환. API 키는 서버에만 있으므로 Route Handler를 거친다
-export async function sendChatMessage(message: string): Promise<AiResult> {
+export async function sendChatMessage(messages: ChatMessage[]): Promise<AiResult> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ messages }),
   });
   if (!response.ok) throw new Error(`챗봇 응답 실패: ${response.status}`);
   return response.json();

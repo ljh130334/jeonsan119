@@ -31,6 +31,12 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M8 8h8M8 12h8M8 16h5" />
     </svg>
   ),
+  help: (
+    <svg {...ICON_PROPS}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01" />
+    </svg>
+  ),
   board: (
     <svg {...ICON_PROPS}>
       <rect x="3" y="4" width="5" height="16" rx="1.5" />
@@ -49,6 +55,7 @@ const NAV: Record<UserRole, { href: string; label: string; icon: string }[]> = {
   employee: [
     { href: "/chat", label: "챗봇", icon: "chat" },
     { href: "/my-tickets", label: "내 문의", icon: "list" },
+    { href: "/faq", label: "FAQ", icon: "help" },
   ],
   admin: [
     { href: "/admin/board", label: "칸반보드", icon: "board" },

@@ -49,6 +49,7 @@ export interface Faq {
 }
 
 export interface AiResult {
+  needs_clarification: boolean; // true면 reply가 되묻는 질문이며 아직 접수하지 않음
   resolved_by_faq: boolean;
   faq_id: number | null;
   reply: string;

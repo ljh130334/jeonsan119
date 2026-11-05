@@ -15,9 +15,7 @@ type ChatItem = NewChatItem & { id: number };
 // FAQ로 답한 직후 상태. "해결 안 됐어요"를 누르면 이 내용으로 티켓을 만든다
 interface PendingFaq {
   itemId: number;
-  question: string;
   result: AiResult;
-  log: ChatMessage[];
 }
 
 const RESOLVED = "해결됐어요";
@@ -32,6 +30,8 @@ export function ChatRoom() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<PendingFaq | null>(null);
+  // 진행 중인 문의의 대화. 접수하거나 해결되면 비워서 다음 문의와 섞이지 않게 한다
+  const [conversation, setConversation] = useState<ChatMessage[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
@@ -51,11 +51,14 @@ export function ChatRoom() {
     return id;
   }
 
-  function fileTicket(question: string, result: AiResult, log: ChatMessage[]) {
+  function fileTicket(result: AiResult, log: ChatMessage[]) {
     if (!user) throw new Error("로그인이 필요합니다.");
     return createTicket({
       title: result.title,
-      description: question,
+      description: log
+        .filter((m) => m.role === "user" && m.content !== NOT_RESOLVED)
+        .map((m) => m.content)
+        .join("\n"),
       category: result.category,
       priority: result.priority,
       requester_id: user.id,
@@ -70,25 +73,29 @@ export function ChatRoom() {
     setInput("");
     setPending(null);
     push({ kind: "user", content: question });
-    if (question.replace(/\s/g, "").length < MIN_QUESTION_LENGTH) {
+    // 되묻기에 대한 답은 "3층"처럼 짧을 수 있으므로 첫 문의에만 적용
+    if (conversation.length === 0 && question.replace(/\s/g, "").length < MIN_QUESTION_LENGTH) {
       push({ kind: "bot", content: "어떤 문제인지 조금 더 자세히 알려주세요.\n예) 프린터에서 인쇄가 안 돼요" });
       return;
     }
     setLoading(true);
     try {
-      const result = await sendChatMessage(question);
-      const log: ChatMessage[] = [
-        { role: "user", content: question },
-        { role: "assistant", content: result.reply },
-      ];
-      if (result.resolved_by_faq) {
+      const asked: ChatMessage[] = [...conversation, { role: "user", content: question }];
+      const result = await sendChatMessage(asked);
+      const log: ChatMessage[] = [...asked, { role: "assistant", content: result.reply }];
+      if (result.needs_clarification) {
+        push({ kind: "bot", content: result.reply });
+        setConversation(log);
+      } else if (result.resolved_by_faq) {
         const itemId = push({ kind: "bot", content: result.reply });
-        setPending({ itemId, question, result, log });
+        setPending({ itemId, result });
+        setConversation(log);
       } else {
         // 접수가 끝난 뒤 안내 + 접수 카드를 함께 보여줌
-        const ticket = await fileTicket(question, result, log);
+        const ticket = await fileTicket(result, log);
         push({ kind: "bot", content: result.reply });
         push({ kind: "ticket", ticket });
+        setConversation([]);
       }
     } catch {
       push({ kind: "bot", content: "일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요." });
@@ -99,14 +106,15 @@ export function ChatRoom() {
 
   async function handleNotResolved() {
     if (!pending || loading) return;
-    const { question, result, log } = pending;
+    const { result } = pending;
     setPending(null);
     push({ kind: "user", content: NOT_RESOLVED });
     setLoading(true);
     try {
-      const ticket = await fileTicket(question, result, [...log, { role: "user", content: NOT_RESOLVED }]);
+      const ticket = await fileTicket(result, [...conversation, { role: "user", content: NOT_RESOLVED }]);
       push({ kind: "bot", content: "문의를 접수했어요. 담당자가 확인 후 연락드릴게요." });
       push({ kind: "ticket", ticket });
+      setConversation([]);
     } catch {
       push({ kind: "bot", content: "접수 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요." });
     } finally {
@@ -117,6 +125,7 @@ export function ChatRoom() {
   function handleResolved() {
     if (!pending || loading) return;
     setPending(null);
+    setConversation([]);
     push({ kind: "user", content: RESOLVED });
     push({ kind: "bot", content: "도움이 되어 다행이에요. 다른 문제가 있으면 언제든 말씀해 주세요." });
   }
@@ -158,6 +167,12 @@ export function ChatRoom() {
                 {s}
               </button>
             ))}
+            <Link
+              href="/faq"
+              className="rounded-full px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+            >
+              자주 묻는 질문 보기
+            </Link>
           </div>
         )}
 
