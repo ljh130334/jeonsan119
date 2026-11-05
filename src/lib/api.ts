@@ -70,6 +70,7 @@ export async function updateTicketStatus(id: number, status: TicketStatus): Prom
   ticket.status = status;
   ticket.updated_at = now;
   if (status === "in_progress" && !ticket.started_at) ticket.started_at = now;
+  if (status === "open") ticket.started_at = null; // 접수로 되돌리면 아직 시작 전 상태
   ticket.resolved_at = status === "done" ? now : null;
   return { ...ticket };
 }

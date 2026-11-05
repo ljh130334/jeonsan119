@@ -56,6 +56,9 @@ begin
     if new.status = 'in_progress' and new.started_at is null then
       new.started_at := now();
     end if;
+    if new.status = 'open' then
+      new.started_at := null;
+    end if;
     if new.status = 'done' then
       new.resolved_at := now();
     else
