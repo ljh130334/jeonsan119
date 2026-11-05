@@ -49,9 +49,10 @@ export function formatTicketId(id: number): string {
   return `#${String(id).padStart(4, "0")}`;
 }
 
-// 기간 표시: 35분 / 3시간 / 2일 4시간
+// 기간 표시: 1분 미만 / 35분 / 3시간 / 2일 4시간
 export function formatDuration(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 1) return "1분 미만";
   if (minutes < 60) return `${minutes}분`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}시간`;
@@ -74,7 +75,8 @@ export function formatDateTime(iso: string): string {
 export function formatElapsed(ticket: Ticket, now: number): string {
   const created = new Date(ticket.created_at).getTime();
   if (ticket.status === "done" && ticket.resolved_at) {
-    return `${formatDuration(new Date(ticket.resolved_at).getTime() - created)} 만에 완료`;
+    const taken = new Date(ticket.resolved_at).getTime() - created;
+    return taken < 60_000 ? "1분 안에 완료" : `${formatDuration(taken)} 만에 완료`;
   }
-  return `${formatDuration(now - created)} 경과`;
+  return now - created < 60_000 ? "방금 전" : `${formatDuration(now - created)} 경과`;
 }

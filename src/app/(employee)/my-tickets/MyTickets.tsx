@@ -29,7 +29,7 @@ export function MyTickets() {
   const [loadKey, setLoadKey] = useState(0);
   const [tab, setTab] = useState<TicketStatus | "all">("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const router = useRouter();
   // 챗봇 접수 카드에서 ?id=번호로 들어오면 해당 티켓 상세를 바로 연다
   const searchParams = useSearchParams();
@@ -43,10 +43,17 @@ export function MyTickets() {
         // 최근 접수 순
         setTickets(t.sort((a, b) => b.created_at.localeCompare(a.created_at)));
         setProfiles(p);
+        setNow(Date.now());
         setLoadFailed(false);
       })
       .catch(() => setLoadFailed(true));
   }, [user, loadKey]);
+
+  // 경과시간 갱신
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   function retryLoad() {
     setLoadFailed(false);
