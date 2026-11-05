@@ -18,8 +18,18 @@ interface PendingFaq {
   result: AiResult;
 }
 
+// 접수 여부를 묻는 중인 상태. 사용자가 버튼을 눌러야 티켓을 만든다
+interface PendingConfirm {
+  itemId: number;
+  result: AiResult;
+  log: ChatMessage[];
+}
+
 const RESOLVED = "해결됐어요";
 const NOT_RESOLVED = "해결 안 됐어요";
+const FILE_TICKET = "접수하기";
+const SKIP_TICKET = "접수 안 할게요";
+const CONFIRM_QUESTION = "담당자에게 접수해 드릴까요?";
 // 이보다 짧은 입력(공백 제외)은 접수하지 않고 자세히 물어봄
 const MIN_QUESTION_LENGTH = 5;
 const SUGGESTIONS = ["비밀번호를 잊어버렸어요", "프린터에서 인쇄가 안 돼요", "3층 회의실 인터넷이 안 돼요. 급해요!"];
@@ -30,6 +40,7 @@ export function ChatRoom() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<PendingFaq | null>(null);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   // 진행 중인 문의의 대화. 접수하거나 해결되면 비워서 다음 문의와 섞이지 않게 한다
   const [conversation, setConversation] = useState<ChatMessage[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -56,7 +67,7 @@ export function ChatRoom() {
     return createTicket({
       title: result.title,
       description: log
-        .filter((m) => m.role === "user" && m.content !== NOT_RESOLVED)
+        .filter((m) => m.role === "user" && m.content !== NOT_RESOLVED && m.content !== FILE_TICKET)
         .map((m) => m.content)
         .join("\n"),
       category: result.category,
@@ -69,7 +80,7 @@ export function ChatRoom() {
 
   async function send(text: string) {
     const question = text.trim();
-    if (!question || loading) return;
+    if (!question || loading || confirm) return;
     setInput("");
     setPending(null);
     push({ kind: "user", content: question });
@@ -91,11 +102,8 @@ export function ChatRoom() {
         setPending({ itemId, result });
         setConversation(log);
       } else {
-        // 접수가 끝난 뒤 안내 + 접수 카드를 함께 보여줌
-        const ticket = await fileTicket(result, log);
-        push({ kind: "bot", content: result.reply });
-        push({ kind: "ticket", ticket });
-        setConversation([]);
+        const itemId = push({ kind: "bot", content: result.reply });
+        setConfirm({ itemId, result, log });
       }
     } catch {
       push({ kind: "bot", content: "일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요." });
@@ -104,22 +112,44 @@ export function ChatRoom() {
     }
   }
 
-  async function handleNotResolved() {
+  function handleNotResolved() {
     if (!pending || loading) return;
     const { result } = pending;
     setPending(null);
     push({ kind: "user", content: NOT_RESOLVED });
+    const itemId = push({ kind: "bot", content: CONFIRM_QUESTION });
+    setConfirm({
+      itemId,
+      result,
+      log: [...conversation, { role: "user", content: NOT_RESOLVED }, { role: "assistant", content: CONFIRM_QUESTION }],
+    });
+  }
+
+  async function handleFileTicket() {
+    if (!confirm || loading) return;
+    push({ kind: "user", content: FILE_TICKET });
     setLoading(true);
     try {
-      const ticket = await fileTicket(result, [...conversation, { role: "user", content: NOT_RESOLVED }]);
+      const ticket = await fileTicket(confirm.result, [...confirm.log, { role: "user", content: FILE_TICKET }]);
       push({ kind: "bot", content: "문의를 접수했어요. 담당자가 확인 후 연락드릴게요." });
       push({ kind: "ticket", ticket });
+      setConfirm(null);
       setConversation([]);
     } catch {
-      push({ kind: "bot", content: "접수 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요." });
+      // 다시 시도할 수 있도록 오류 안내 아래에 버튼을 다시 보여줌
+      const itemId = push({ kind: "bot", content: "접수 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요." });
+      setConfirm({ ...confirm, itemId });
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleSkipTicket() {
+    if (!confirm || loading) return;
+    setConfirm(null);
+    setConversation([]);
+    push({ kind: "user", content: SKIP_TICKET });
+    push({ kind: "bot", content: "알겠어요, 접수하지 않았어요. 다른 문제가 있으면 언제든 말씀해 주세요." });
   }
 
   function handleResolved() {
@@ -152,7 +182,7 @@ export function ChatRoom() {
           <Bubble>
             안녕하세요{user ? `, ${user.name}님` : ""}! 전산 문의를 편하게 남겨주세요.
             <br />
-            자주 묻는 질문이면 바로 답해드리고, 아니면 담당자에게 접수해 드릴게요.
+            자주 묻는 질문이면 바로 답해드리고, 아니면 담당자 접수를 도와드릴게요.
           </Bubble>
         </BotRow>
 
@@ -199,22 +229,22 @@ export function ChatRoom() {
             <BotRow key={item.id} hideAvatar={continued}>
               <Bubble>{item.content}</Bubble>
               {pending?.itemId === item.id && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    onClick={handleResolved}
-                    disabled={loading}
-                    className="rounded-full bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
-                  >
-                    {RESOLVED}
-                  </button>
-                  <button
-                    onClick={handleNotResolved}
-                    disabled={loading}
-                    className="rounded-full border border-ink/15 bg-white px-3.5 py-2 text-sm font-semibold text-ink/70 transition-colors hover:border-ink/30 hover:text-ink disabled:opacity-50"
-                  >
-                    {NOT_RESOLVED}
-                  </button>
-                </div>
+                <Choices
+                  primary={RESOLVED}
+                  secondary={NOT_RESOLVED}
+                  onPrimary={handleResolved}
+                  onSecondary={handleNotResolved}
+                  disabled={loading}
+                />
+              )}
+              {confirm?.itemId === item.id && !loading && (
+                <Choices
+                  primary={FILE_TICKET}
+                  secondary={SKIP_TICKET}
+                  onPrimary={handleFileTicket}
+                  onSecondary={handleSkipTicket}
+                  disabled={loading}
+                />
               )}
             </BotRow>
           );
@@ -248,13 +278,14 @@ export function ChatRoom() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             rows={1}
-            placeholder="어떤 문제가 있으신가요?"
+            disabled={confirm !== null}
+            placeholder={confirm ? "위 버튼에서 접수 여부를 선택해 주세요" : "어떤 문제가 있으신가요?"}
             aria-label="문의 내용"
             className="field-sizing-content max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] leading-6 placeholder:text-ink/35 focus:outline-none"
           />
           <button
             type="submit"
-            disabled={!input.trim() || loading}
+            disabled={!input.trim() || loading || confirm !== null}
             aria-label="보내기"
             className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-colors hover:bg-primary/90 disabled:bg-primary/30"
           >
@@ -264,6 +295,39 @@ export function ChatRoom() {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function Choices({
+  primary,
+  secondary,
+  onPrimary,
+  onSecondary,
+  disabled,
+}: {
+  primary: string;
+  secondary: string;
+  onPrimary: () => void;
+  onSecondary: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <button
+        onClick={onPrimary}
+        disabled={disabled}
+        className="rounded-full bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+      >
+        {primary}
+      </button>
+      <button
+        onClick={onSecondary}
+        disabled={disabled}
+        className="rounded-full border border-ink/15 bg-white px-3.5 py-2 text-sm font-semibold text-ink/70 transition-colors hover:border-ink/30 hover:text-ink disabled:opacity-50"
+      >
+        {secondary}
+      </button>
     </div>
   );
 }
