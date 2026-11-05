@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RoleIcon } from "@/components/RoleIcon";
 import { Button } from "@/components/ui/Button";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/constants";
-import { useAuthStore } from "@/store/auth";
+import { useAuthHydrated, useAuthStore } from "@/store/auth";
 import type { Profile, UserRole } from "@/types";
 
 const ROLE_DESC: Record<UserRole, string> = {
@@ -15,13 +15,18 @@ const ROLE_DESC: Record<UserRole, string> = {
 
 export function LoginForm({ employee, admin }: { employee: Profile; admin: Profile }) {
   const router = useRouter();
+  const hydrated = useAuthHydrated();
+  const user = useAuthStore((s) => s.user);
   const login = useAuthStore((s) => s.login);
   const [selected, setSelected] = useState<Profile | null>(null);
 
+  // 이미 로그인했거나 방금 로그인하면 역할별 첫 화면으로
+  useEffect(() => {
+    if (hydrated && user) router.replace(ROLE_HOME[user.role]);
+  }, [hydrated, user, router]);
+
   function handleStart() {
-    if (!selected) return;
-    login(selected);
-    router.replace(ROLE_HOME[selected.role]);
+    if (selected) login(selected);
   }
 
   return (
