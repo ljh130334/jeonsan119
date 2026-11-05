@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { LoadError } from "@/components/LoadError";
 import { Badge } from "@/components/ui/Badge";
 import { getMyTickets, getProfiles } from "@/lib/api";
 import {
@@ -24,6 +25,8 @@ export function MyTickets() {
   const user = useAuthStore((s) => s.user);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
   const [tab, setTab] = useState<TicketStatus | "all">("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
@@ -35,12 +38,20 @@ export function MyTickets() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([getMyTickets(user.id), getProfiles()]).then(([t, p]) => {
-      // 최근 접수 순
-      setTickets(t.sort((a, b) => b.created_at.localeCompare(a.created_at)));
-      setProfiles(p);
-    });
-  }, [user]);
+    Promise.all([getMyTickets(user.id), getProfiles()])
+      .then(([t, p]) => {
+        // 최근 접수 순
+        setTickets(t.sort((a, b) => b.created_at.localeCompare(a.created_at)));
+        setProfiles(p);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
+  }, [user, loadKey]);
+
+  function retryLoad() {
+    setLoadFailed(false);
+    setLoadKey((k) => k + 1);
+  }
 
   const closePanel = useCallback(() => {
     setSelectedId(null);
@@ -85,7 +96,9 @@ export function MyTickets() {
         </div>
       </div>
 
-      {tickets === null ? (
+      {loadFailed ? (
+        <LoadError onRetry={retryLoad} />
+      ) : tickets === null ? (
         <p className="mt-10 text-center text-sm text-ink/40">불러오는 중…</p>
       ) : visible.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-3xl border border-ink/10 bg-white px-6 py-14 text-center">

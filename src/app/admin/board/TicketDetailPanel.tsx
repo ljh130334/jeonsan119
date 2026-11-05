@@ -36,11 +36,18 @@ export function TicketDetailPanel({
 }: TicketDetailPanelProps) {
   const [notes, setNotes] = useState<TicketNote[]>([]);
   const [noteBody, setNoteBody] = useState("");
+  const [notesFailed, setNotesFailed] = useState(false);
+  const [notesKey, setNotesKey] = useState(0);
   const requester = profiles.get(ticket.requester_id);
 
   useEffect(() => {
-    getTicketNotes(ticket.id).then(setNotes);
-  }, [ticket.id]);
+    getTicketNotes(ticket.id)
+      .then((n) => {
+        setNotes(n);
+        setNotesFailed(false);
+      })
+      .catch(() => setNotesFailed(true));
+  }, [ticket.id, notesKey]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -171,7 +178,21 @@ export function TicketDetailPanel({
             )}
           </Section>
 
-          <Section title={`처리 메모 ${notes.length}`}>
+          <Section title={notesFailed ? "처리 메모" : `처리 메모 ${notes.length}`}>
+            {notesFailed && (
+              <p role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-background p-3.5 text-sm text-ink/60">
+                메모를 불러오지 못했어요.
+                <button
+                  onClick={() => {
+                    setNotesFailed(false);
+                    setNotesKey((k) => k + 1);
+                  }}
+                  className="shrink-0 font-semibold text-primary"
+                >
+                  다시 시도
+                </button>
+              </p>
+            )}
             {notes.length > 0 && (
               <ul className="mb-3 space-y-2">
                 {notes.map((n) => (

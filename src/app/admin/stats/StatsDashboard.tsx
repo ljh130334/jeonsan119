@@ -2,23 +2,38 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LoadError } from "@/components/LoadError";
 import { getStats, type TicketStats } from "@/lib/api";
 import { CATEGORY_LABEL, PRIORITY_LABEL, formatDuration } from "@/lib/constants";
 import type { TicketCategory } from "@/types";
 
 export function StatsDashboard() {
   const [stats, setStats] = useState<TicketStats | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
 
   useEffect(() => {
-    getStats().then(setStats);
-  }, []);
+    getStats()
+      .then((s) => {
+        setStats(s);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
+  }, [loadKey]);
+
+  function retryLoad() {
+    setLoadFailed(false);
+    setLoadKey((k) => k + 1);
+  }
 
   return (
     <div>
       <h1 className="text-2xl font-extrabold">통계</h1>
       <p className="mt-1 text-sm text-ink/50">전체 티켓 처리 현황을 한눈에 확인해요.</p>
 
-      {stats === null ? (
+      {loadFailed ? (
+        <LoadError onRetry={retryLoad} />
+      ) : stats === null ? (
         <p className="mt-10 text-center text-sm text-ink/40">불러오는 중…</p>
       ) : (
         <>

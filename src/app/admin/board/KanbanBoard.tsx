@@ -20,6 +20,7 @@ import {
   type DragStartEvent,
   type DropAnimation,
 } from "@dnd-kit/core";
+import { LoadError } from "@/components/LoadError";
 import { Select } from "@/components/ui/Select";
 import { getProfiles, getTickets, updateTicketStatus } from "@/lib/api";
 import {
@@ -56,6 +57,8 @@ export function KanbanBoard() {
   const user = useAuthStore((s) => s.user);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
   const [category, setCategory] = useState<TicketCategory | "all">("all");
   const [assignee, setAssignee] = useState("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -63,11 +66,19 @@ export function KanbanBoard() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    Promise.all([getTickets(), getProfiles()]).then(([t, p]) => {
-      setTickets(t);
-      setProfiles(p);
-    });
-  }, []);
+    Promise.all([getTickets(), getProfiles()])
+      .then(([t, p]) => {
+        setTickets(t);
+        setProfiles(p);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true));
+  }, [loadKey]);
+
+  function retryLoad() {
+    setLoadFailed(false);
+    setLoadKey((k) => k + 1);
+  }
 
   // 경과시간 갱신
   useEffect(() => {
@@ -160,7 +171,9 @@ export function KanbanBoard() {
         </div>
       </div>
 
-      {tickets === null ? (
+      {loadFailed ? (
+        <LoadError onRetry={retryLoad} />
+      ) : tickets === null ? (
         <p className="mt-10 text-center text-sm text-ink/40">불러오는 중…</p>
       ) : (
         <DndContext
