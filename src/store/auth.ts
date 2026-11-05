@@ -1,31 +1,33 @@
-import { useSyncExternalStore } from "react";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { getCurrentProfile, onSignedOut, signIn, signOut } from "@/lib/api";
 import type { Profile } from "@/types";
 
-// 목업 단계: 로그인 화면에서 고른 사용자를 localStorage에 보관
 interface AuthState {
   user: Profile | null;
-  login: (user: Profile) => void;
-  logout: () => void;
+  hydrated: boolean; // 저장된 로그인 세션 확인이 끝났는지
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      user: null,
-      login: (user) => set({ user }),
-      logout: () => set({ user: null }),
-    }),
-    { name: "jeonsan119-auth" },
-  ),
-);
+export const useAuthStore = create<AuthState>()((set) => ({
+  user: null,
+  hydrated: false,
+  login: async (email, password) => set({ user: await signIn(email, password) }),
+  logout: async () => {
+    await signOut();
+    set({ user: null });
+  },
+}));
 
-// localStorage 복원 전(서버 렌더 포함)에는 false
+// 새로고침해도 로그인이 유지되도록 저장된 세션을 복원. 세션 만료나 다른 탭 로그아웃도 반영
+if (typeof window !== "undefined") {
+  getCurrentProfile()
+    .catch(() => null)
+    .then((user) => useAuthStore.setState({ user, hydrated: true }));
+  onSignedOut(() => useAuthStore.setState({ user: null }));
+}
+
+// 세션 복원 전(서버 렌더 포함)에는 false
 export function useAuthHydrated(): boolean {
-  return useSyncExternalStore(
-    (onChange) => useAuthStore.persist.onFinishHydration(onChange),
-    () => useAuthStore.persist.hasHydrated(),
-    () => false,
-  );
+  return useAuthStore((s) => s.hydrated);
 }

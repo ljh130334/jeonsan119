@@ -1,4 +1,4 @@
-// 모든 데이터 접근은 이 파일을 통한다. 추후 내부 구현만 Supabase 호출로 교체.
+// 모든 데이터 접근은 이 파일을 통한다.
 import type {
   AiResult,
   ChatMessage,
@@ -10,32 +10,70 @@ import type {
   TicketPriority,
   TicketStatus,
 } from "@/types";
-import { categoryAssignee, faqs, profiles, ticketNotes, tickets } from "./mock";
+import { supabase } from "./supabase";
+
+// Supabase 응답에서 오류는 예외로 바꾸고 데이터만 꺼낸다
+function unwrap<T>({ data, error }: { data: unknown; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+const LOGIN_FAILED = "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+export async function signIn(email: string, password: string): Promise<Profile> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    throw new Error(error.code === "invalid_credentials" ? "이메일 또는 비밀번호가 맞지 않아요." : LOGIN_FAILED);
+  }
+  try {
+    return unwrap<Profile>(await supabase.from("profiles").select("*").eq("id", data.user.id).single());
+  } catch {
+    // 프로필이 없으면 화면을 쓸 수 없으므로 세션을 남기지 않음
+    await signOut();
+    throw new Error(LOGIN_FAILED);
+  }
+}
+
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" });
+}
+
+export async function getCurrentProfile(): Promise<Profile | null> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return null;
+  return unwrap<Profile | null>(await supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle());
+}
+
+export function onSignedOut(callback: () => void): void {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") callback();
+  });
+}
 
 export async function getProfiles(): Promise<Profile[]> {
-  return [...profiles];
+  return unwrap<Profile[]>(await supabase.from("profiles").select("*"));
 }
 
 export async function getAdmins(): Promise<Profile[]> {
-  return profiles.filter((p) => p.role === "admin");
+  return unwrap<Profile[]>(await supabase.from("profiles").select("*").eq("role", "admin"));
 }
 
 export async function getFaqs(): Promise<Faq[]> {
-  return [...faqs];
+  return unwrap<Faq[]>(await supabase.from("faqs").select("*").order("id"));
 }
 
-// 목업 원본이 화면 상태와 공유되지 않도록 항상 복사본을 반환
 export async function getTickets(): Promise<Ticket[]> {
-  return tickets.map((t) => ({ ...t }));
+  return unwrap<Ticket[]>(await supabase.from("tickets").select("*").order("id"));
 }
 
 export async function getMyTickets(requesterId: string): Promise<Ticket[]> {
-  return tickets.filter((t) => t.requester_id === requesterId).map((t) => ({ ...t }));
+  return unwrap<Ticket[]>(await supabase.from("tickets").select("*").eq("requester_id", requesterId));
 }
 
 export async function getTicket(id: number): Promise<Ticket | null> {
-  const ticket = tickets.find((t) => t.id === id);
-  return ticket ? { ...ticket } : null;
+  return unwrap<Ticket | null>(await supabase.from("tickets").select("*").eq("id", id).maybeSingle());
 }
 
 export interface CreateTicketInput {
@@ -48,38 +86,20 @@ export interface CreateTicketInput {
   chat_log: ChatMessage[];
 }
 
+// 담당자는 DB 트리거가 카테고리로 배정
 export async function createTicket(input: CreateTicketInput): Promise<Ticket> {
-  const now = new Date().toISOString();
-  const ticket: Ticket = {
-    ...input,
-    id: Math.max(0, ...tickets.map((t) => t.id)) + 1,
-    status: "open",
-    assignee_id: categoryAssignee[input.category],
-    created_at: now,
-    updated_at: now,
-    started_at: null,
-    resolved_at: null,
-  };
-  tickets.push(ticket);
-  return { ...ticket };
+  return unwrap<Ticket>(await supabase.from("tickets").insert(input).select().single());
 }
 
+// started_at / resolved_at / updated_at은 DB 트리거가 기록
 export async function updateTicketStatus(id: number, status: TicketStatus): Promise<Ticket> {
-  const ticket = findTicket(id);
-  const now = new Date().toISOString();
-  ticket.status = status;
-  ticket.updated_at = now;
-  if (status === "in_progress" && !ticket.started_at) ticket.started_at = now;
-  if (status === "open") ticket.started_at = null; // 접수로 되돌리면 아직 시작 전 상태
-  ticket.resolved_at = status === "done" ? now : null;
-  return { ...ticket };
+  return unwrap<Ticket>(await supabase.from("tickets").update({ status }).eq("id", id).select().single());
 }
 
 export async function assignTicket(id: number, assigneeId: string | null): Promise<Ticket> {
-  const ticket = findTicket(id);
-  ticket.assignee_id = assigneeId;
-  ticket.updated_at = new Date().toISOString();
-  return { ...ticket };
+  return unwrap<Ticket>(
+    await supabase.from("tickets").update({ assignee_id: assigneeId }).eq("id", id).select().single(),
+  );
 }
 
 export interface TicketStats {
@@ -93,6 +113,7 @@ export interface TicketStats {
 }
 
 export async function getStats(): Promise<TicketStats> {
+  const tickets = await getTickets();
   const stats: TicketStats = {
     total: tickets.length,
     byStatus: { open: 0, in_progress: 0, done: 0 },
@@ -118,7 +139,9 @@ export async function getStats(): Promise<TicketStats> {
 }
 
 export async function getTicketNotes(ticketId: number): Promise<TicketNote[]> {
-  return ticketNotes.filter((n) => n.ticket_id === ticketId).map((n) => ({ ...n }));
+  return unwrap<TicketNote[]>(
+    await supabase.from("ticket_notes").select("*").eq("ticket_id", ticketId).order("created_at"),
+  );
 }
 
 export async function addTicketNote(
@@ -126,15 +149,9 @@ export async function addTicketNote(
   authorId: string,
   body: string,
 ): Promise<TicketNote> {
-  const note: TicketNote = {
-    id: Math.max(0, ...ticketNotes.map((n) => n.id)) + 1,
-    ticket_id: ticketId,
-    author_id: authorId,
-    body,
-    created_at: new Date().toISOString(),
-  };
-  ticketNotes.push(note);
-  return { ...note };
+  return unwrap<TicketNote>(
+    await supabase.from("ticket_notes").insert({ ticket_id: ticketId, author_id: authorId, body }).select().single(),
+  );
 }
 
 // 목업 분류용 키워드 (실제로는 AI가 판단)
@@ -149,7 +166,7 @@ const URGENT_KEYWORDS = ["급", "긴급", "빨리", "당장", "회의", "전체"
 
 // 챗봇 응답 + 분류를 한 번에 반환. 지금은 키워드 매칭 목업 → 추후 Route Handler(AI 호출)로 교체
 export async function sendChatMessage(message: string): Promise<AiResult> {
-  await new Promise((resolve) => setTimeout(resolve, 900)); // 응답 대기 흉내
+  const faqs = await getFaqs();
   const text = message.toLowerCase();
   const includesAny = (words: string[]) => words.some((w) => text.includes(w));
 
@@ -176,10 +193,4 @@ export async function sendChatMessage(message: string): Promise<AiResult> {
     title: firstLine.length > 30 ? `${firstLine.slice(0, 29)}…` : firstLine,
     summary: message.trim(),
   };
-}
-
-function findTicket(id: number): Ticket {
-  const ticket = tickets.find((t) => t.id === id);
-  if (!ticket) throw new Error(`티켓을 찾을 수 없습니다: ${id}`);
-  return ticket;
 }

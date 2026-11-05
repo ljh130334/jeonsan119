@@ -63,8 +63,8 @@ export function AppHeader({ role }: { role: UserRole }) {
   const items = NAV[role];
   const isActive = (href: string) => pathname.startsWith(href);
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout();
     router.replace("/login");
   }
 
