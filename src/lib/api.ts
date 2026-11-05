@@ -154,43 +154,16 @@ export async function addTicketNote(
   );
 }
 
-// 목업 분류용 키워드 (실제로는 AI가 판단)
-const CATEGORY_KEYWORDS: Record<TicketCategory, string[]> = {
-  network: ["인터넷", "네트워크", "랜선", "와이파이", "wifi", "접속", "vpn"],
-  hardware: ["프린터", "모니터", "키보드", "마우스", "pc", "컴퓨터", "본체", "전원"],
-  software: ["한글", "hwp", "엑셀", "프로그램", "설치", "업데이트", "오류"],
-  account: ["비밀번호", "계정", "로그인", "권한", "인증"],
-  etc: [],
-};
-const URGENT_KEYWORDS = ["급", "긴급", "빨리", "당장", "회의", "전체"];
-
-// 챗봇 응답 + 분류를 한 번에 반환. 지금은 키워드 매칭 목업 → 추후 Route Handler(AI 호출)로 교체
+// 챗봇 응답 + 분류를 한 번에 반환. API 키는 서버에만 있으므로 Route Handler를 거친다
 export async function sendChatMessage(message: string): Promise<AiResult> {
-  const faqs = await getFaqs();
-  const text = message.toLowerCase();
-  const includesAny = (words: string[]) => words.some((w) => text.includes(w));
-
-  const matched = faqs.find((f) => includesAny(f.keywords));
-  const category =
-    matched?.category ??
-    (Object.keys(CATEGORY_KEYWORDS) as TicketCategory[]).find((c) => includesAny(CATEGORY_KEYWORDS[c])) ??
-    "etc";
-  const priority: TicketPriority = includesAny(URGENT_KEYWORDS) ? "urgent" : "normal";
-  // 긴급 문의는 FAQ로 돌려보내지 않고 바로 접수
-  const faq = priority === "urgent" ? undefined : matched;
-  const firstLine = message.trim().split("\n")[0];
-
-  return {
-    resolved_by_faq: Boolean(faq),
-    faq_id: faq?.id ?? null,
-    reply: faq
-      ? faq.answer
-      : priority === "urgent"
-        ? "긴급 문의로 확인했어요. 담당자에게 바로 접수했어요."
-        : "자주 묻는 질문으로 해결하기 어려운 문의라 담당자에게 접수했어요.",
-    category,
-    priority,
-    title: firstLine.length > 30 ? `${firstLine.slice(0, 29)}…` : firstLine,
-    summary: message.trim(),
-  };
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+    body: JSON.stringify({ message }),
+  });
+  if (!response.ok) throw new Error(`챗봇 응답 실패: ${response.status}`);
+  return response.json();
 }
