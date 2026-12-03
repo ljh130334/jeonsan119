@@ -6,7 +6,7 @@
 
 **AI 챗봇이 1차 응대하고 자동으로 분류·배정하는 기관 내부 IT 헬프데스크**
 
-[서비스 바로가기](https://jeonsan119.netlify.app/) · 졸업프로젝트 (1인 개발, 7주)
+[서비스 바로가기](https://jeonsan119.netlify.app/) · 졸업프로젝트 (1인 개발, 한 학기 16주)
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
