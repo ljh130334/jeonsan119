@@ -1,0 +1,107 @@
+{
+  "flow": "chat-decision",
+  "metrics": [
+    {
+      "id": "decision",
+      "label": "판단 정확도",
+      "kind": "binary"
+    },
+    {
+      "id": "category",
+      "label": "카테고리",
+      "kind": "binary"
+    },
+    {
+      "id": "priority",
+      "label": "긴급도",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "latency_s",
+      "label": "응답 시간",
+      "unit": "s"
+    }
+  ],
+  "harness_paths": [
+    "eval/chat-decision/cases.json"
+  ],
+  "train_ids": [
+    "ask-02",
+    "ask-03",
+    "ask-04",
+    "ask-08",
+    "faq-06",
+    "faq-07",
+    "faq-08",
+    "faq-10",
+    "faq-14",
+    "faq-15",
+    "faq-16",
+    "faq-18",
+    "faq-21",
+    "faq-22",
+    "faq-23",
+    "faq-25",
+    "faq-26",
+    "faq-27",
+    "faq-29",
+    "file-01",
+    "file-02",
+    "file-05",
+    "file-06",
+    "file-07",
+    "file-08",
+    "file-09",
+    "file-10",
+    "file-13",
+    "file-15",
+    "multi-01",
+    "multi-02",
+    "multi-03",
+    "urgent-01",
+    "urgent-04",
+    "urgent-05",
+    "urgent-08",
+    "urgent-09"
+  ],
+  "test_ids": [
+    "ask-01",
+    "ask-05",
+    "ask-06",
+    "ask-07",
+    "faq-01",
+    "faq-02",
+    "faq-03",
+    "faq-04",
+    "faq-05",
+    "faq-09",
+    "faq-11",
+    "faq-12",
+    "faq-13",
+    "faq-17",
+    "faq-19",
+    "faq-20",
+    "faq-24",
+    "faq-28",
+    "file-03",
+    "file-04",
+    "file-11",
+    "file-12",
+    "file-14",
+    "file-16",
+    "file-17",
+    "file-18",
+    "file-19",
+    "file-20",
+    "multi-04",
+    "multi-05",
+    "urgent-02",
+    "urgent-03",
+    "urgent-06",
+    "urgent-07",
+    "urgent-10"
+  ],
+  "harness_sha": "37102019f668e3b9e9d018df1684949094710340112b9b8692bf58668a1549aa"
+}

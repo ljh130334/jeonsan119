@@ -49,7 +49,7 @@ insert into faqs (category, question, answer, keywords) values
   ('hardware', '프린터에 용지가 걸렸어요.', '프린터 전원을 끄고 덮개를 연 뒤 걸린 용지를 찢어지지 않게 천천히 빼 주세요. 용지함을 정리해 다시 넣고 전원을 켜 주세요.', array['용지', '걸림', '복합기']),
   ('software', '전자결재 화면이 깨지거나 버튼이 안 눌려요.', '브라우저의 인터넷 사용 기록에서 캐시를 삭제하고 브라우저를 다시 실행해 주세요. 다른 브라우저에서도 같은 증상이 있는지 확인해 주세요.', array['전자결재', '브라우저', '캐시']),
   ('account', '계정이 잠겼어요.', '로그인 화면의 ''비밀번호 초기화''로 본인 인증 후 비밀번호를 재설정해 주세요. 재설정 후에도 잠겨 있다면 문의를 접수해 주세요.', array['잠김', '잠금', '로그인 실패']),
-  ('etc', '회의실 빔프로젝터에 화면이 안 나와요.', 'HDMI 케이블을 연결한 뒤 Windows 키 + P를 눌러 ''복제''를 선택해 주세요. 빔프로젝터의 전원과 입력 신호도 함께 확인해 주세요.', array['빔프로젝터', '회의실', 'hdmi']);
+  ('hardware', '회의실 빔프로젝터에 화면이 안 나와요.', 'HDMI 케이블을 연결한 뒤 Windows 키 + P를 눌러 ''복제''를 선택해 주세요. 빔프로젝터의 전원과 입력 신호도 함께 확인해 주세요.', array['빔프로젝터', '회의실', 'hdmi']);
 
 -- 담당자는 트리거가 카테고리로 배정
 insert into tickets (id, title, description, category, priority, status, requester_id, ai_summary, chat_log, created_at, updated_at, started_at, resolved_at)
