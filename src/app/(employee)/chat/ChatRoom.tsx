@@ -48,7 +48,10 @@ export function ChatRoom() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    getProfiles().then(setProfiles);
+    // 실패해도 챗봇은 쓸 수 있으므로 무시. 접수증 담당자 이름만 대체 문구로 표시
+    getProfiles()
+      .then(setProfiles)
+      .catch(() => {});
   }, []);
 
   // 새 메시지·로딩 표시가 생기면 맨 아래로
@@ -173,7 +176,9 @@ export function ChatRoom() {
     }
   }
 
-  const nameOf = (id: string | null) => profiles.find((p) => p.id === id)?.name ?? "미배정";
+  // 담당자는 배정됐는데 이름을 못 불러온 경우 "미배정"으로 잘못 보이지 않게 구분
+  const nameOf = (id: string | null) =>
+    id === null ? "미배정" : (profiles.find((p) => p.id === id)?.name ?? "배정 완료");
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
