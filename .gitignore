@@ -48,3 +48,5 @@ CLAUDE.md
 .claude/hillclimb/**/trajectory/
 .claude/hillclimb/**/progress.txt
 .claude/hillclimb/**/ref/
+
+docs/report/
